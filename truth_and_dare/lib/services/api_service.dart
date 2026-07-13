@@ -23,12 +23,12 @@ class ApiService {
     // "Unsupported operation" error on Flutter Web before we ever get to
     // read it, since dart:io's Platform class has no browser support.
     if (kIsWeb) {
-      return 'http://localhost:8000/api';
+      return 'https://truthanddarecode-production.up.railway.app/api';
     }
     if (Platform.isAndroid) {
-      return 'http://10.0.2.2:8000/api';
+      return 'https://truthanddarecode-production.up.railway.app/api';
     }
-    return 'http://localhost:8000/api';
+    return 'https://truthanddarecode-production.up.railway.app/api';
   }
 
   static Uri _u(String path, [Map<String, String>? query]) {

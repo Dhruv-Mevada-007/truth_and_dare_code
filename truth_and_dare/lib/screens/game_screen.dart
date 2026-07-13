@@ -21,28 +21,36 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
-  double _targetAngle = 0;
+  // GlobalKey gives us direct access to SpinningBottleState.triggerSpin(),
+  // called AFTER the backend returns the target player so the angle is known.
+  final _bottleKey = GlobalKey<SpinningBottleState>();
 
   Future<void> _handleSpin(GameProvider provider) async {
-    // Pre-compute a plausible visual target before the server responds is
-    // not possible (we don't know who'll be picked yet), so we trigger the
-    // bottle's spin animation once we have the result, landing precisely
-    // on the chosen player's seat angle.
+    // Step 1: ask backend to randomly pick a player. Button stays disabled
+    // via provider.isSpinning during this network call.
     await provider.spinBottle();
     if (!mounted) return;
+
     final turn = provider.currentTurn;
     final session = provider.session;
     if (turn == null || session == null) return;
 
+    // Step 2: now we know exactly who was picked → compute the correct angle.
     final index = session.players.indexWhere((p) => p.id == turn.target.id);
     final angle = PlayerCircleLayout.angleForIndex(index, session.players.length);
-    setState(() => _targetAngle = angle);
+
+    // Step 3: start animation landing precisely on that player's position.
+    // provider.isAnimating keeps the button locked for the animation duration.
+    provider.setAnimating(true);
+    _bottleKey.currentState?.triggerSpin(angle);
   }
 
   void _onSpinAnimationComplete(GameProvider provider) {
-    final turn = provider.currentTurn;
-    if (turn == null) return;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TurnResultScreen()));
+    provider.setAnimating(false);
+    if (provider.currentTurn == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const TurnResultScreen()),
+    );
   }
 
   @override
@@ -51,7 +59,6 @@ class _GameScreenState extends State<GameScreen> {
     final session = provider.session;
 
     if (session == null) {
-      // Defensive fallback — shouldn't normally happen via normal nav flow.
       return AmbientBackground(
         child: Center(
           child: GradientButton(
@@ -64,6 +71,7 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
+    final busy = provider.isSpinning || provider.isAnimating;
     final circleSize = MediaQuery.of(context).size.width * 0.82;
 
     return AmbientBackground(
@@ -98,11 +106,11 @@ class _GameScreenState extends State<GameScreen> {
                   child: PlayerCircleLayout(
                     diameter: circleSize,
                     players: session.players,
-                    highlightedPlayerId: provider.isSpinning ? null : provider.currentTurn?.target.id,
+                    // Highlight the picked player only after the animation settles.
+                    highlightedPlayerId: busy ? null : provider.currentTurn?.target.id,
                     center: SpinningBottle(
+                      key: _bottleKey,
                       size: circleSize * 0.32,
-                      isSpinning: provider.isSpinning,
-                      targetAngle: _targetAngle,
                       onSpinComplete: () => _onSpinAnimationComplete(provider),
                     ),
                   ),
@@ -121,11 +129,11 @@ class _GameScreenState extends State<GameScreen> {
                       const SizedBox(height: 12),
                     ],
                     GradientButton(
-                      label: provider.isSpinning ? 'Spinning...' : 'Spin the Bottle',
+                      label: busy ? 'Spinning...' : 'Spin the Bottle',
                       icon: FontAwesomeIcons.wineBottle,
                       width: double.infinity,
                       isLoading: provider.isSpinning,
-                      onPressed: provider.isSpinning ? null : () => _handleSpin(provider),
+                      onPressed: busy ? null : () => _handleSpin(provider),
                     ),
                   ],
                 ),

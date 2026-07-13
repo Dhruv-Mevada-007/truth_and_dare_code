@@ -23,7 +23,8 @@ class GameProvider extends ChangeNotifier {
   // ----- Active session state -----
   GameSession? session;
   TurnResult? currentTurn;
-  bool isSpinning = false;
+  bool isSpinning = false;   // true while the API call is in flight
+  bool isAnimating = false;  // true while the bottle animation plays
   bool isCreatingSession = false;
   String? sessionError;
 
@@ -106,6 +107,11 @@ class GameProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  void setAnimating(bool value) {
+    isAnimating = value;
+    notifyListeners();
   }
 
   Future<void> spinBottle() async {
